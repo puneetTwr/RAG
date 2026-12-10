@@ -4,6 +4,8 @@ import helmet from "helmet";
 import { checkOrigin } from "./auth/middleware.js";
 import { errorHandler } from "./lib/http.js";
 import { authRouter } from "./routes/auth.js";
+import { chatRouter } from "./routes/chat.js";
+import { documentsRouter, passagesRouter } from "./routes/documents.js";
 
 export function createApp() {
   const app = express();
@@ -18,6 +20,9 @@ export function createApp() {
     res.json({ ok: true });
   });
   app.use("/api/auth", authRouter);
+  app.use("/api/documents", documentsRouter);
+  app.use("/api/passages", passagesRouter);
+  app.use("/api/chat", chatRouter);
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Not found" });
