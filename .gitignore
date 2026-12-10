@@ -1,0 +1,32 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local data: the SQLite database holds users' private documents
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Embedding model cache
+.cache/
+models-cache/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Brief from the hiring team (not part of the product)
+ViralLens_Take-Home__Chat_With_Your_Documents.pdf
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

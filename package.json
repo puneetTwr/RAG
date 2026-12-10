@@ -1,0 +1,23 @@
+{
+  "name": "doc-chat",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Chat with your own documents: private, cited, version-aware RAG.",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c blue,magenta \"npm:dev -w backend\" \"npm:dev -w frontend\"",
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "start": "concurrently -k -n api,web -c blue,magenta \"npm:start -w backend\" \"npm:start -w frontend\"",
+    "test": "npm test -w backend",
+    "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
