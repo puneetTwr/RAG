@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Conversation, type Doc, type User } from "@/lib/api";
+import { ChatView } from "./ChatView";
 import { DocumentsPanel } from "./DocumentsPanel";
 
 interface Toast {
@@ -168,7 +169,14 @@ export function AppShell({ user }: { user: User }) {
         </aside>
 
         <main className="flex min-w-0 flex-1 flex-col">
-          <p className="m-auto text-sm text-slate-500">Chat coming next.</p>
+          <ChatView
+            conversationId={conversationId}
+            onConversationStarted={onConversationStarted}
+            onAnswered={onAnswered}
+            documents={documents}
+            scope={scope}
+            queued={queued}
+          />
         </main>
       </div>
 
