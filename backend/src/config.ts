@@ -35,7 +35,7 @@ export const config = {
      * If the best vector similarity is below this AND keyword search finds nothing,
      * we answer "not found" without calling the model at all.
      */
-    minSimilarity: 0.45,
+    minSimilarity: 0.5,
   },
 
   chunking: {

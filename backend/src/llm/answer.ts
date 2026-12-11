@@ -65,13 +65,13 @@ export function citableBlocks(text: string): string[] {
     for (const s of sentences) {
       buf += s;
       // Merge tiny fragments ("Fig. 3.") into their neighbour.
-      if (buf.trim().length >= 40) {
+      if (buf.trim().length >= 25) {
         blocks.push(buf.trim());
         buf = "";
       }
     }
     if (buf.trim()) {
-      if (blocks.length && buf.trim().length < 40) blocks[blocks.length - 1] += ` ${buf.trim()}`;
+      if (blocks.length && buf.trim().length < 25) blocks[blocks.length - 1] += ` ${buf.trim()}`;
       else blocks.push(buf.trim());
     }
   };
