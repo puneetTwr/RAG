@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { Router, type Response } from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { SESSION_COOKIE, currentUser, requireAuth } from "../auth/middleware.js";
 import { config } from "../config.js";

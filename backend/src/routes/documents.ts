@@ -1,5 +1,5 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import multer from "multer";
 import { z } from "zod";
 import { currentUser, requireAuth } from "../auth/middleware.js";
