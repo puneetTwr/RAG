@@ -8,7 +8,8 @@ documents, and ask questions answered by retrieval-augmented generation (RAG).
 - `frontend/`: Next.js (App Router) + Tailwind CSS. Talks to the backend only
   through `/api/*`, which `next.config.ts` rewrites to the Express server.
 - `backend/`: Express 5, Node's built-in `node:sqlite` (no native deps),
-  local embeddings via `@huggingface/transformers`, Claude via `@anthropic-ai/sdk`.
+  local embeddings via `@huggingface/transformers`, Claude via `@anthropic-ai/sdk`
+  (default) or Gemini via `@google/genai` (`LLM_PROVIDER=gemini`).
 
 ## Product rules — these come from user research, do not weaken them
 1. **A wrong answer is worse than no answer.** The model answers only from
@@ -17,6 +18,8 @@ documents, and ask questions answered by retrieval-augmented generation (RAG).
 2. **Every answer shows its sources.** Citations come from the Claude API's
    native citations on `search_result` blocks (verbatim quotes), not from
    model-written `[n]` markers. Answers without any citation get flagged in the UI.
+   The Gemini path (no native citations) cites block ids that the server resolves
+   to the passage's own text; never display model-written quotes.
 3. **Privacy.** Every query that touches user data MUST filter by `user_id`.
    Never trust an id from the client without checking ownership. Document text
    is only sent to Claude at question time; embeddings are computed locally.

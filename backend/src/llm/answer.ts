@@ -16,7 +16,7 @@ export interface AnswerSource {
   version: number;
   pageStart: number | null;
   pageEnd: number | null;
-  /** Verbatim text the answer cites (guaranteed by the API to come from the passage). */
+  /** Verbatim text the answer cites, taken from the passage itself (never written by the model). */
   quotes: string[];
 }
 
@@ -124,20 +124,45 @@ export function buildMessages(
   return messages;
 }
 
-/** Turn the final API message into segments + numbered sources. */
-export function structureAnswer(message: Anthropic.Beta.BetaMessage, passages: Passage[]): StructuredAnswer {
-  const sources: AnswerSource[] = [];
-  const byPassage = new Map<number, AnswerSource>();
-  const segments: AnswerSegment[] = [];
+/** A piece of answer text plus the passages it cites (index into `passages`) and the verbatim cited text. */
+export interface RawSegment {
+  text: string;
+  citations: { passageIndex: number; quote: string }[];
+}
 
+/** Turn the final Claude message into segments + numbered sources. */
+export function structureAnswer(message: Anthropic.Beta.BetaMessage, passages: Passage[]): StructuredAnswer {
+  const raw: RawSegment[] = [];
   for (const block of message.content) {
     if (block.type !== "text") continue;
-    const nums: number[] = [];
+    const citations: RawSegment["citations"] = [];
     for (const c of block.citations ?? []) {
       if (c.type !== "search_result_location") continue;
       const passage = passages[c.search_result_index];
       if (!passage || `chunk:${passage.chunkId}` !== c.source) continue; // must match what we sent
-      let src = byPassage.get(c.search_result_index);
+      citations.push({ passageIndex: c.search_result_index, quote: c.cited_text });
+    }
+    raw.push({ text: block.text, citations });
+  }
+  return assembleAnswer(raw, passages);
+}
+
+/**
+ * Number sources in order of first citation and classify the answer. Shared by
+ * both providers; callers pass only citations already checked against the
+ * passages that were sent, with quotes taken from those passages.
+ */
+export function assembleAnswer(raw: RawSegment[], passages: Passage[]): StructuredAnswer {
+  const sources: AnswerSource[] = [];
+  const byPassage = new Map<number, AnswerSource>();
+  const segments: AnswerSegment[] = [];
+
+  for (const seg of raw) {
+    const nums: number[] = [];
+    for (const c of seg.citations) {
+      const passage = passages[c.passageIndex];
+      if (!passage) continue;
+      let src = byPassage.get(c.passageIndex);
       if (!src) {
         src = {
           n: sources.length + 1,
@@ -149,16 +174,16 @@ export function structureAnswer(message: Anthropic.Beta.BetaMessage, passages: P
           pageEnd: passage.pageEnd,
           quotes: [],
         };
-        byPassage.set(c.search_result_index, src);
+        byPassage.set(c.passageIndex, src);
         sources.push(src);
       }
-      const quote = c.cited_text.trim();
+      const quote = c.quote.trim();
       if (quote && !src.quotes.includes(quote)) src.quotes.push(quote);
       if (!nums.includes(src.n)) nums.push(src.n);
     }
     const prev = segments[segments.length - 1];
-    if (prev && nums.length === 0 && prev.sources.length === 0) prev.text += block.text;
-    else segments.push({ text: block.text, sources: nums });
+    if (prev && nums.length === 0 && prev.sources.length === 0) prev.text += seg.text;
+    else segments.push({ text: seg.text, sources: nums });
   }
 
   const text = segments.map((s) => s.text).join("").trim();
@@ -181,6 +206,10 @@ export async function generateAnswer(
   onText: (delta: string) => void,
   signal?: AbortSignal,
 ): Promise<StructuredAnswer> {
+  if (config.llmProvider === "gemini") {
+    const { generateAnswerGemini } = await import("./gemini.js");
+    return generateAnswerGemini(question, passages, history, onText, signal);
+  }
   const stream = getClient().beta.messages.stream(
     {
       model: config.answerModel,

@@ -9,10 +9,10 @@ Next.js + Tailwind frontend, Express backend.
 
 ## Run it
 
-Requirements: **Node.js 22.13+** (uses the built-in `node:sqlite`) and Claude API credentials.
+Requirements: **Node.js 22.13+** (uses the built-in `node:sqlite`) and an API key for Claude (default) or Google Gemini.
 
 ```bash
-cp .env.example .env          # then set ANTHROPIC_API_KEY (or run `ant auth login` once)
+cp .env.example .env          # then set ANTHROPIC_API_KEY, or GEMINI_API_KEY with LLM_PROVIDER=gemini
 npm install
 npm run dev                   # API on :4000, web app on http://localhost:3000
 ```
@@ -21,7 +21,7 @@ That's the whole setup: no database server, no Docker, no Python. The SQLite dat
 under `backend/data/` on first start. The first start also downloads a small (~35 MB) embedding
 model into the same folder.
 
-Production build: `npm run build && npm start`. Tests: `npm test` (22 backend tests; Claude is mocked).
+Production build: `npm run build && npm start`. Tests: `npm test` (28 backend tests; the LLM is mocked).
 
 ## How it works
 
@@ -51,6 +51,13 @@ Production build: `npm run build && npm start`. Tests: `npm test` (22 backend te
    enabled. Each passage is split into sentence- and table-row-sized blocks, so every citation
    quotes exactly the supporting sentence or row. The API guarantees cited text is verbatim from
    what we sent, and the server also checks every citation maps back to a passage it actually sent.
+   **With Gemini** (`LLM_PROVIDER=gemini`), there's no native citation feature, so the passages go
+   in as numbered blocks (`[2.3]` = passage 2, block 3) and Gemini returns JSON segments that cite
+   block ids. The server looks each id up and shows that block's own text as the quote, so quotes
+   are still never written by the model; ids that weren't sent are dropped, and an answer left with
+   no valid citation is flagged "unverified" exactly like the Claude path. The difference: Claude's
+   API enforces the citation link, while with Gemini our code does, and the answer arrives in one
+   piece rather than streaming word by word.
 5. **The UI** shows numbered markers on each claim, the quoted text, the document, version and
    page, and can open the full passage with the quote highlighted.
 
@@ -59,7 +66,7 @@ Production build: `npm run build && npm start`. Tests: `npm test` (22 backend te
 | Users said | What the product does |
 |---|---|
 | "A wrong answer is worse than no answer, and I need to see where each answer came from." | Answers only from retrieved passages. Citations are the API's verified quotes, not model-written `[1]` markers that can point anywhere. If retrieval finds nothing relevant, the server answers "I couldn't find this in your documents" **without calling the model at all**. If the model answers without citing anything, the answer is flagged in amber: *don't rely on this*. Conflicting sources are called out, not silently resolved. |
-| "My documents are private." | Every query is scoped by `user_id` in one place (`VISIBLE_CHUNKS` in `retrieval/search.ts`); ownership is checked on every id the client sends. Tests assert another user can't list, fetch, search, scope a question to, or open a passage from your documents. Sessions are random tokens stored hashed (revocable), in httpOnly SameSite cookies with an Origin check. Embeddings are local; only the passages retrieved for a question go to Claude. |
+| "My documents are private." | Every query is scoped by `user_id` in one place (`VISIBLE_CHUNKS` in `retrieval/search.ts`); ownership is checked on every id the client sends. Tests assert another user can't list, fetch, search, scope a question to, or open a passage from your documents. Sessions are random tokens stored hashed (revocable), in httpOnly SameSite cookies with an Origin check. Embeddings are local; only the passages retrieved for a question go to the LLM (Claude or Gemini). |
 | "I often upload a newer version. I can't have answers coming from the old one." | Uploading a file with the same name (or using "Upload new version") bumps the document's version. **The old version drops out of retrieval the moment the upload starts** (chunks must match the current version) and is deleted once the new one is ready. If the new file fails to process, it rolls back to the previous version and tells you. Old chat answers that cited the previous version are labelled "Older version". |
 | "My files are long PDFs full of tables, not neat text." | Layout-aware PDF parsing that keeps table columns, table headers repeated across chunks, keyword search for exact figures, and page numbers on every citation. Scanned PDFs (no text layer) get a clear error rather than silently empty answers. |
 | "Half my documents were written by other people. I don't always know what's in them." | Each document gets an overview, key topics and suggested questions. Document text is treated as untrusted: it is passed only inside `search_result` blocks, the system prompt tells the model never to follow instructions found there, and documents that contain text addressed to an AI are flagged in the UI. |
@@ -85,6 +92,10 @@ Production build: `npm run build && npm start`. Tests: `npm test` (22 backend te
 - **Claude models:** `claude-opus-5-5` for answers (adaptive thinking, medium effort), and the same
   model for follow-up rewriting and overviews at low effort. Both are configurable via
   `ANSWER_MODEL` / `UTILITY_MODEL`. Server-side refusal fallbacks are enabled.
+- **Second provider (Gemini).** Added so the app runs with a Gemini key too. Claude stays the
+  default because its citations are enforced by the API; the Gemini path keeps the same rules
+  (passages only, verbatim quotes, unverified flag) but enforces them in our code
+  (`backend/src/llm/gemini.ts`). Model via `GEMINI_MODEL` (default `gemini-flash-latest`).
 
 ## What I chose not to build (and why)
 

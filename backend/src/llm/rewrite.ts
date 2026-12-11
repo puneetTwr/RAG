@@ -6,6 +6,11 @@ export interface Turn {
   content: string;
 }
 
+const REWRITE_SYSTEM =
+  "Rewrite the user's latest message as one standalone search query for searching their documents. " +
+  "Resolve pronouns and references using the conversation. Output only the query, no quotes or commentary. " +
+  "If the message is already standalone, output it unchanged.";
+
 /**
  * Follow-up questions ("what about the 2023 one?") retrieve badly on their own.
  * Rewrite them into a standalone search query using recent turns. If anything
@@ -18,22 +23,20 @@ export async function standaloneQuery(question: string, history: Turn[]): Promis
       .slice(-6)
       .map((t) => `${t.role === "user" ? "User" : "Assistant"}: ${t.content.slice(0, 1500)}`)
       .join("\n");
+    const prompt = `<conversation>\n${transcript}\n</conversation>\n<latest_message>${question}</latest_message>`;
+    if (config.llmProvider === "gemini") {
+      const { geminiUtility } = await import("./gemini.js");
+      const text = (await geminiUtility({ system: REWRITE_SYSTEM, prompt, maxOutputTokens: 2000 })).trim();
+      return text && text.length < 1000 ? text : question;
+    }
     const res = await getClient().beta.messages.create({
       model: config.utilityModel,
       max_tokens: 2000,
       betas: [FALLBACK_BETA],
       fallbacks: "default",
       output_config: { effort: "low" },
-      system:
-        "Rewrite the user's latest message as one standalone search query for searching their documents. " +
-        "Resolve pronouns and references using the conversation. Output only the query, no quotes or commentary. " +
-        "If the message is already standalone, output it unchanged.",
-      messages: [
-        {
-          role: "user",
-          content: `<conversation>\n${transcript}\n</conversation>\n<latest_message>${question}</latest_message>`,
-        },
-      ],
+      system: REWRITE_SYSTEM,
+      messages: [{ role: "user", content: prompt }],
     });
     if (res.stop_reason === "refusal") return question;
     const text = res.content
